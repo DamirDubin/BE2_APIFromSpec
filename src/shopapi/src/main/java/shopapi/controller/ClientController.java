@@ -5,12 +5,16 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
-import shopapi.dao.AddressDao;
-import shopapi.dao.ClientDao;
 import shopapi.dto.AddressRequest;
+import shopapi.dto.AddressResponse;
 import shopapi.dto.CreateClientRequest;
+import shopapi.dto.ClientResponse;
+
+import shopapi.mapper.AddressMapper;
+import shopapi.mapper.ClientMapper;
 import shopapi.model.Client;
 import shopapi.model.Address;
+import shopapi.service.ClientService;
 
 import java.sql.SQLException;
 import java.util.List;
@@ -19,73 +23,73 @@ import java.util.UUID;
 import jakarta.validation.Valid;
 
 @RestController
-@RequestMapping("/api/clients")
+@RequestMapping("/api/v1/clients")
 public class ClientController {
 
-    private final ClientDao clientDao;
-    private final AddressDao addressDao;
+    private final ClientService clientService;
+    private final ClientMapper clientMapper;
+    private final AddressMapper addressMapper;
 
     public ClientController(
-            ClientDao clientDao,
-            AddressDao addressDao
+            ClientService clientService,
+            ClientMapper clientMapper,
+            AddressMapper addressMapper
     ) {
-        this.clientDao = clientDao;
-        this.addressDao = addressDao;
+        this.clientService = clientService;
+        this.clientMapper = clientMapper;
+        this.addressMapper = addressMapper;
     }
 
     @GetMapping
-    public List<Client> getAllClients(
+    public ResponseEntity<List<ClientResponse>> getAllClients(
             @RequestParam(required = false) Integer limit,
             @RequestParam(required = false) Integer offset
     ) throws SQLException {
 
-        if (limit != null && limit <= 0) {
-            throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.BAD_REQUEST,
-                    "limit должен быть больше 0"
-            );
-        }
+        List<Client> clients = clientService.getAllClients(limit, offset);
 
-        if (offset != null && offset < 0) {
-            throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.BAD_REQUEST,
-                    "offset не может быть отрицательным"
-            );
-        }
+        List<ClientResponse> response = clients.stream()
+                .map(clientMapper::toResponse)
+                .toList();
 
-        return clientDao.findAll(limit, offset);
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping
-    public ResponseEntity<Client> createClient(
+    public ResponseEntity<ClientResponse> createClient(
             @Valid @RequestBody CreateClientRequest request
     ) throws SQLException {
-        Client client = clientDao.create(
+        Client client = clientService.createClient(
                 request.name(),
                 request.surname(),
                 request.birthday(),
                 request.gender()
         );
 
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(client);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(clientMapper.toResponse(client));
     }
 
     @GetMapping("/search")
-    public List<Client> findClients(
+    public ResponseEntity<List<ClientResponse>> findClients(
             @RequestParam String name,
             @RequestParam String surname
     ) throws SQLException {
+        List<Client> clients =
+                clientService.searchClients(name, surname);
 
-        return clientDao.findByNameAndSurname(name, surname);
+        List<ClientResponse> response = clients.stream()
+                .map(clientMapper::toResponse)
+                .toList();
+
+        return ResponseEntity.ok(response);
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteClient(@PathVariable UUID id)
             throws SQLException {
 
-        boolean deleted = clientDao.deleteById(id);
+        boolean deleted = clientService.deleteClient(id);
 
         if (!deleted) {
             throw new ResponseStatusException(
@@ -98,31 +102,15 @@ public class ClientController {
     }
 
     @PatchMapping("/{id}/address")
-    public ResponseEntity<Address> updateClientAddress(
+    public ResponseEntity<AddressResponse> updateClientAddress(
             @PathVariable UUID id,
             @Valid @RequestBody AddressRequest request
     ) throws SQLException {
-
-//        // Сначала проверяем, существует ли клиент.
-//        if (clientDao.findAll(null, null).stream()
-//                .noneMatch(client -> client.getId().equals(id))) {
-//            throw new ResponseStatusException(
-//                    HttpStatus.NOT_FOUND,
-//                    "Клиент не найден"
-//            );
-//        }
-//
-//        Address address = addressDao.createAndAssignToClient(request);
-//
-//        // Связываем его с клиентом.
-//        clientDao.updateAddressId(id, address.id());
-//
-//        return ResponseEntity.ok(address);
         try {
             Address address =
-                    addressDao.createAndAssignToClient(id, request);
+                    clientService.updateClientAddress(id, request);
 
-            return ResponseEntity.ok(address);
+            return ResponseEntity.ok(addressMapper.toResponse(address));
 
         } catch (SQLException exception) {
             if (exception.getMessage() != null
