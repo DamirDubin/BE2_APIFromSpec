@@ -1,10 +1,10 @@
 package shopapi.dao;
 
-import shopapi.model.Client;
 import org.springframework.stereotype.Repository;
+import shopapi.model.Client;
 
+import javax.sql.DataSource;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -15,10 +15,11 @@ import java.util.UUID;
 @Repository
 public class ClientDao {
 
-    private static final String URL =
-            "jdbc:postgresql://localhost:5432/shopapi";
-    private static final String USER = "postgres";
-    private static final String PASSWORD = "2345";
+    private final DataSource dataSource;
+
+    public ClientDao(DataSource dataSource) {
+        this.dataSource = dataSource;
+    }
 
     public List<Client> findAll(Integer limit, Integer offset)
             throws SQLException {
@@ -41,8 +42,7 @@ public class ClientDao {
         List<Client> clients = new ArrayList<>();
 
         try (
-                Connection connection =
-                        DriverManager.getConnection(URL, USER, PASSWORD);
+                Connection connection = dataSource.getConnection();
                 PreparedStatement statement =
                         connection.prepareStatement(sql.toString())
         ) {
@@ -58,24 +58,7 @@ public class ClientDao {
 
             try (ResultSet resultSet = statement.executeQuery()) {
                 while (resultSet.next()) {
-                    Client client = new Client(
-                            resultSet.getObject("id", java.util.UUID.class),
-                            resultSet.getString("client_name"),
-                            resultSet.getString("client_surname"),
-                            resultSet.getObject(
-                                    "birthday", java.time.LocalDate.class
-                            ),
-                            resultSet.getString("gender"),
-                            resultSet.getObject(
-                                    "registration_date",
-                                    java.time.OffsetDateTime.class
-                            ),
-                            resultSet.getObject(
-                                    "address_id", java.util.UUID.class
-                            )
-                    );
-
-                    clients.add(client);
+                    clients.add(mapClient(resultSet));
                 }
             }
         }
@@ -102,8 +85,7 @@ public class ClientDao {
         """;
 
         try (
-                Connection connection =
-                        DriverManager.getConnection(URL, USER, PASSWORD);
+                Connection connection = dataSource.getConnection();
                 PreparedStatement statement =
                         connection.prepareStatement(sql)
         ) {
@@ -151,8 +133,7 @@ public class ClientDao {
         List<Client> clients = new ArrayList<>();
 
         try (
-                Connection connection =
-                        DriverManager.getConnection(URL, USER, PASSWORD);
+                Connection connection = dataSource.getConnection();
                 PreparedStatement statement =
                         connection.prepareStatement(sql)
         ) {
@@ -161,24 +142,7 @@ public class ClientDao {
 
             try (ResultSet resultSet = statement.executeQuery()) {
                 while (resultSet.next()) {
-                    Client client = new Client(
-                            resultSet.getObject("id", java.util.UUID.class),
-                            resultSet.getString("client_name"),
-                            resultSet.getString("client_surname"),
-                            resultSet.getObject(
-                                    "birthday", java.time.LocalDate.class
-                            ),
-                            resultSet.getString("gender"),
-                            resultSet.getObject(
-                                    "registration_date",
-                                    java.time.OffsetDateTime.class
-                            ),
-                            resultSet.getObject(
-                                    "address_id", java.util.UUID.class
-                            )
-                    );
-
-                    clients.add(client);
+                    clients.add(mapClient(resultSet));
                 }
             }
         }
@@ -190,8 +154,7 @@ public class ClientDao {
         String sql = "DELETE FROM client WHERE id = ?";
 
         try (
-                Connection connection =
-                        DriverManager.getConnection(URL, USER, PASSWORD);
+                Connection connection = dataSource.getConnection();
                 PreparedStatement statement =
                         connection.prepareStatement(sql)
         ) {
@@ -215,8 +178,7 @@ public class ClientDao {
             """;
 
         try (
-                Connection connection =
-                        DriverManager.getConnection(URL, USER, PASSWORD);
+                Connection connection = dataSource.getConnection();
                 PreparedStatement statement =
                         connection.prepareStatement(sql)
         ) {
@@ -226,4 +188,23 @@ public class ClientDao {
             return statement.executeUpdate() > 0;
         }
     }
+
+
+    private Client mapClient(ResultSet resultSet) throws SQLException {
+        return new Client(
+                resultSet.getObject("id", UUID.class),
+                resultSet.getString("client_name"),
+                resultSet.getString("client_surname"),
+                resultSet.getObject(
+                        "birthday", java.time.LocalDate.class
+                ),
+                resultSet.getString("gender"),
+                resultSet.getObject(
+                        "registration_date",
+                        java.time.OffsetDateTime.class
+                ),
+                resultSet.getObject("address_id", UUID.class)
+        );
+    }
+
 }

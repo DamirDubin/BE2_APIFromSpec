@@ -16,6 +16,8 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.UUID;
 
+import jakarta.validation.Valid;
+
 @RestController
 @RequestMapping("/api/clients")
 public class ClientController {
@@ -56,7 +58,7 @@ public class ClientController {
 
     @PostMapping
     public ResponseEntity<Client> createClient(
-            @RequestBody CreateClientRequest request
+            @Valid @RequestBody CreateClientRequest request
     ) throws SQLException {
         Client client = clientDao.create(
                 request.name(),
@@ -98,23 +100,41 @@ public class ClientController {
     @PatchMapping("/{id}/address")
     public ResponseEntity<Address> updateClientAddress(
             @PathVariable UUID id,
-            @RequestBody AddressRequest request
+            @Valid @RequestBody AddressRequest request
     ) throws SQLException {
 
-        // Сначала проверяем, существует ли клиент.
-        if (clientDao.findAll(null, null).stream()
-                .noneMatch(client -> client.getId().equals(id))) {
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND,
-                    "Клиент не найден"
-            );
+//        // Сначала проверяем, существует ли клиент.
+//        if (clientDao.findAll(null, null).stream()
+//                .noneMatch(client -> client.getId().equals(id))) {
+//            throw new ResponseStatusException(
+//                    HttpStatus.NOT_FOUND,
+//                    "Клиент не найден"
+//            );
+//        }
+//
+//        Address address = addressDao.createAndAssignToClient(request);
+//
+//        // Связываем его с клиентом.
+//        clientDao.updateAddressId(id, address.id());
+//
+//        return ResponseEntity.ok(address);
+        try {
+            Address address =
+                    addressDao.createAndAssignToClient(id, request);
+
+            return ResponseEntity.ok(address);
+
+        } catch (SQLException exception) {
+            if (exception.getMessage() != null
+                    && exception.getMessage().startsWith(
+                    "Клиент не найден:")) {
+                throw new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Клиент не найден"
+                );
+            }
+
+            throw exception;
         }
-
-        Address address = addressDao.create(request);
-
-        // Связываем его с клиентом.
-        clientDao.updateAddressId(id, address.id());
-
-        return ResponseEntity.ok(address);
     }
 }
