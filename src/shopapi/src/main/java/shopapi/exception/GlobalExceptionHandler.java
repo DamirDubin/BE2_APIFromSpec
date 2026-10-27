@@ -7,6 +7,10 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+
+import shopapi.service.ProductService.ProductNotFoundException;
+import shopapi.service.SupplierService.SupplierNotFoundException;
 
 import java.sql.SQLException;
 
@@ -44,6 +48,24 @@ public class GlobalExceptionHandler {
                 .body(new ApiError(message));
     }
 
+    @ExceptionHandler(ProductNotFoundException.class)
+    public ResponseEntity<ApiError> handleProductNotFound(
+            ProductNotFoundException exception) {
+
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
+                .body(new ApiError(exception.getMessage()));
+    }
+
+    @ExceptionHandler(SupplierNotFoundException.class)
+    public ResponseEntity<ApiError> handleSupplierNotFound(
+            SupplierNotFoundException exception
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
+                .body(new ApiError(exception.getMessage()));
+    }
+
     @ExceptionHandler(SQLException.class)
     public ResponseEntity<ApiError> handleSqlException(
             SQLException exception) {
@@ -53,4 +75,25 @@ public class GlobalExceptionHandler {
                 .body(new ApiError(
                         "Внутренняя ошибка при работе с базой данных"));
     }
+
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ApiError> handleIllegalArgument(
+            IllegalArgumentException exception
+    ) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ApiError(exception.getMessage()));
+    }
+
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiError> handleTypeMismatch(
+            MethodArgumentTypeMismatchException exception
+    ) {
+        String message = "Некорректный формат параметра: " + exception.getName();
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ApiError(message));
+    }
+
 }
