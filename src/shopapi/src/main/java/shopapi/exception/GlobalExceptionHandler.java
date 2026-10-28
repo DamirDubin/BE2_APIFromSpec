@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+import shopapi.service.ImageService.ImageNotFoundException;
 import shopapi.service.ProductService.ProductNotFoundException;
 import shopapi.service.SupplierService.SupplierNotFoundException;
 
@@ -46,6 +47,14 @@ public class GlobalExceptionHandler {
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
                 .body(new ApiError(message));
+    }
+
+    @ExceptionHandler(ImageNotFoundException.class)
+    public ResponseEntity<ApiError> handleImageNotFound(
+            ImageNotFoundException exception
+    ) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ApiError(exception.getMessage()));
     }
 
     @ExceptionHandler(ProductNotFoundException.class)
