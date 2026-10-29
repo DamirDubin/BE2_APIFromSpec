@@ -14,6 +14,11 @@ import shopapi.dto.SupplierResponse;
 import shopapi.dto.AddressRequest;
 import shopapi.service.SupplierService;
 
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import java.sql.SQLException;
 import java.util.List;
 import java.util.UUID;
@@ -29,25 +34,71 @@ public class SupplierController {
         this.supplierService = supplierService;
     }
 
+
     @GetMapping
     @Operation(
             summary = "Получить всех поставщиков",
-            description = "Возвращает список всех поставщиков"
+            description = "Возвращает список всех поставщиков. "
+                    + "Если поставщиков нет, возвращается пустой список."
     )
-    @ApiResponse(responseCode = "200", description = "Список поставщиков получен")
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Список поставщиков успешно получен",
+                    content = @Content(
+                            mediaType = "application/json",
+                            array = @ArraySchema(
+                                    schema = @Schema(implementation = SupplierResponse.class)
+                            ),
+                            examples = @ExampleObject(
+                                    name = "Список поставщиков",
+                                    value = """
+                                        [
+                                          {
+                                            "id": "88047946-8421-4b50-bcc7-07da301428fe",
+                                            "name": "ООО БытТехника",
+                                            "addressId": "5868b73d-d339-40eb-b2d1-1cac3a9c2a77",
+                                            "phoneNumber": "+79991234567"
+                                          }
+                                        ]
+                                        """
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Внутренняя ошибка сервера"
+            )
+    })
     public List<SupplierResponse> findAll() throws SQLException {
         return supplierService.findAll();
     }
 
+
     @GetMapping("/{id}")
-    @Operation(
-            summary = "Получить поставщика по ID",
-            description = "Возвращает данные конкретного поставщика"
-    )
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Поставщик найден"),
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Поставщик найден",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = SupplierResponse.class),
+                            examples = @ExampleObject(
+                                    name = "Поставщик",
+                                    value = """
+                                        {
+                                          "id": "88047946-8421-4b50-bcc7-07da301428fe",
+                                          "name": "ООО БытТехника",
+                                          "addressId": "5868b73d-d339-40eb-b2d1-1cac3a9c2a77",
+                                          "phoneNumber": "+79991234567"
+                                        }
+                                        """
+                            )
+                    )
+            ),
             @ApiResponse(responseCode = "400", description = "Некорректный UUID"),
-            @ApiResponse(responseCode = "404", description = "Поставщик не найден")
+            @ApiResponse(responseCode = "404", description = "Поставщик не найден"),
+            @ApiResponse(responseCode = "500", description = "Внутренняя ошибка сервера")
     })
     public SupplierResponse findById(
             @Parameter(description = "UUID поставщика", required = true)
@@ -56,6 +107,7 @@ public class SupplierController {
         return supplierService.findById(id);
     }
 
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(
@@ -63,13 +115,50 @@ public class SupplierController {
             description = "Создаёт поставщика с указанием существующего адреса"
     )
     @ApiResponses({
-            @ApiResponse(responseCode = "201", description = "Поставщик создан"),
-            @ApiResponse(responseCode = "400", description = "Некорректные данные")
+            @ApiResponse(
+                    responseCode = "201",
+                    description = "Поставщик успешно создан",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = SupplierResponse.class),
+                            examples = @ExampleObject(
+                                    value = """
+                                        {
+                                          "id": "88047946-8421-4b50-bcc7-07da301428fe",
+                                          "name": "ООО БытТехника",
+                                          "addressId": "5868b73d-d339-40eb-b2d1-1cac3a9c2a77",
+                                          "phoneNumber": "+79991234567"
+                                        }
+                                        """
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Некорректные данные поставщика"
+            ),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Внутренняя ошибка сервера"
+            )
     })
     public SupplierResponse create(
             @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     description = "Данные нового поставщика",
-                    required = true
+                    required = true,
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = CreateSupplierRequest.class),
+                            examples = @ExampleObject(
+                                    value = """
+                                {
+                                  "name": "ООО БытТехника",
+                                  "addressId": "5868b73d-d339-40eb-b2d1-1cac3a9c2a77",
+                                  "phoneNumber": "+79991234567"
+                                }
+                                """
+                            )
+                    )
             )
             @Valid @org.springframework.web.bind.annotation.RequestBody
             CreateSupplierRequest request
@@ -83,16 +172,47 @@ public class SupplierController {
             description = "Устанавливает новый ID существующего адреса"
     )
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Адрес поставщика изменён"),
-            @ApiResponse(responseCode = "400", description = "Некорректные данные"),
-            @ApiResponse(responseCode = "404", description = "Поставщик не найден")
+        @ApiResponse(
+                responseCode = "200",
+                description = "Адрес поставщика успешно изменён",
+                content = @Content(
+                        mediaType = "application/json",
+                        schema = @Schema(implementation = SupplierResponse.class),
+                        examples = @ExampleObject(
+                                value = """
+                                        {
+                                          "id": "88047946-8421-4b50-bcc7-07da301428fe",
+                                          "name": "ООО БытТехника",
+                                          "addressId": "5868b73d-d339-40eb-b2d1-1cac3a9c2a77",
+                                          "phoneNumber": "+79991234567"
+                                        }
+                                        """
+                        )
+                )
+        ),
+        @ApiResponse(responseCode = "400", description = "Некорректные данные адреса или UUID"),
+        @ApiResponse(responseCode = "404", description = "Поставщик не найден"),
+        @ApiResponse(responseCode = "500", description = "Внутренняя ошибка сервера")
     })
     public SupplierResponse updateAddress(
             @Parameter(description = "UUID поставщика", required = true)
             @PathVariable UUID id,
             @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     description = "Новый адрес поставщика",
-                    required = true
+                    required = true,
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = AddressRequest.class),
+                            examples = @ExampleObject(
+                                    value = """
+                                {
+                                  "country": "Россия",
+                                  "city": "Москва",
+                                  "street": "Ленина, 10"
+                                }
+                                """
+                            )
+                    )
             )
             @Valid
             @org.springframework.web.bind.annotation.RequestBody
@@ -108,9 +228,22 @@ public class SupplierController {
             description = "Удаляет поставщика по UUID"
     )
     @ApiResponses({
-            @ApiResponse(responseCode = "204", description = "Поставщик удалён"),
-            @ApiResponse(responseCode = "400", description = "Некорректный UUID"),
-            @ApiResponse(responseCode = "404", description = "Поставщик не найден")
+            @ApiResponse(
+                    responseCode = "204",
+                    description = "Поставщик успешно удалён. Тело ответа отсутствует."
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Некорректный формат UUID"
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Поставщик не найден"
+            ),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Внутренняя ошибка сервера"
+            )
     })
     public void deleteById(
             @Parameter(description = "UUID поставщика", required = true)
